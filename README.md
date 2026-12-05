@@ -1,22 +1,24 @@
-# schemify
+# Schemify
 
 A single-file, dependency-free CLI that scans a messy CSV/TSV/JSON file, infers
 a clean type for every field, and emits a typed schema (JSON Schema, Pydantic,
 Python dataclass, or TypeScript interface) plus an optional cleaned copy of
 the data.
 
+![Schemify in a terminal: a field-by-field type report for a messy customers.csv and the Pydantic model it generated](.github/preview.webp)
+
 ## Requirements
 Python 3.7+. No third-party packages needed (the generated Pydantic code
-imports `pydantic`, but `schemify.py` itself does not).
+imports `pydantic`, but `Schemify.py` itself does not).
 
 ## Usage
 ```bash
-python3 schemify.py infer INPUT [options]
+python3 Schemify.py infer INPUT [options]
 ```
 
 | Option | Description |
 |---|---|
-| `--name NAME` | Name for the generated schema/class/interface (default `Record`) |
+| `--name NAME` | Name for the generated schema/class/interface (default `Schema`) |
 | `--format {jsonschema,pydantic,dataclass,typescript,all}` | Output format (default `jsonschema`) |
 | `--schema-out FILE` | Write the schema to a file instead of stdout |
 | `--clean-out FILE` | Also write cleaned/typed records to FILE |
@@ -38,7 +40,7 @@ python3 schemify.py infer INPUT [options]
 
 ## Example
 ```bash
-python3 schemify.py infer customers.csv --format pydantic --schema-out models.py --clean-out clean.json
+python3 Schemify.py infer customers.csv --format pydantic --schema-out models.py --clean-out clean.json
 ```
 
 ## Notes / limitations
@@ -55,3 +57,11 @@ python3 schemify.py infer customers.csv --format pydantic --schema-out models.py
 - If you pass `--name`, avoid TypeScript/JS built-ins (`Array`, `Map`, `Set`,
   etc.) when using `--format typescript` — the generated interface will
   collide with the built-in type. The default name (`Schema`) is safe.
+
+## Author
+
+Made by **Rakib Ul Hasan Rabin** ([ruhrbin.site](https://ruhrbin.site), [@RuHRabin](https://x.com/RuHRabin)). Need a Python tool or a data-cleaning script for your own files? See the [services](https://ruhrbin.site/#services).
+
+## License
+
+[MIT](LICENSE).
