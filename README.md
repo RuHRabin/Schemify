@@ -60,7 +60,7 @@ python3 Schemify.py infer customers.csv --format pydantic --schema-out models.py
 
 ## Author
 
-Made by **Rakib Ul Hasan Rabin** ([ruhrbin.site](https://ruhrbin.site), [@RuHRabin](https://x.com/RuHRabin)). Need a Python tool or a data-cleaning script for your own files? See the [services](https://ruhrbin.site/#services).
+Made by **Rakib Ul Hasan Rabin** ([ruhrbin.site](https://ruhrbin.site), [GitHub](https://github.com/RuHRabin), [X](https://x.com/RuHRabin)).
 
 ## License
 
