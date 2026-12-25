@@ -398,8 +398,9 @@ def to_typescript(fields, interface_name="Schema"):
     for name, stat in fields.items():
         ts_t = TS_TYPE.get(stat.inferred_type, "string")
         opt = "?" if stat.nullable else ""
+        null = " | null" if stat.nullable else ""  # the cleaned copy writes missing values as null
         key = name if re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", name) else quoted(name)
-        lines.append(f"  {key}{opt}: {ts_t};")
+        lines.append(f"  {key}{opt}: {ts_t}{null};")
     lines.append("}")
     return "\n".join(lines) + "\n"
 
