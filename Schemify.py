@@ -155,12 +155,13 @@ def widen(t1, t2):
 
 
 def flatten(obj, prefix=""):
-    """Flatten nested dicts using dot notation. Lists/arrays are kept as-is."""
+    """Flatten nested dicts using dot notation. Lists/arrays are kept as-is, and so are
+    empty dicts, which have no fields to stand in for them."""
     items = {}
     if isinstance(obj, dict):
         for k, v in obj.items():
             key = f"{prefix}.{k}" if prefix else str(k)
-            if isinstance(v, dict):
+            if isinstance(v, dict) and v:
                 items.update(flatten(v, key))
             else:
                 items[key] = v
