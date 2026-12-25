@@ -251,9 +251,8 @@ class FieldStats:
         else:
             if len(self.samples) < 3:
                 self.samples.append(cleaned)
-            if len(self.uniques) < 5000:
-                key = json.dumps(cleaned, default=str) if isinstance(cleaned, (list, dict)) else cleaned
-                self.uniques.add(key)
+            key = json.dumps(cleaned, default=str) if isinstance(cleaned, (list, dict)) else cleaned
+            self.uniques.add(key)
 
     @property
     def nullable(self):
