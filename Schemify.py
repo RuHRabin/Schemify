@@ -15,6 +15,7 @@ import argparse
 import csv
 import json
 import keyword
+import math
 import re
 import sys
 from collections import Counter, OrderedDict
@@ -102,6 +103,10 @@ def classify_scalar(raw, day_first=False):
         return "bool", False
 
     if LEADING_ZERO_RE.match(s) and (INT_RE.match(s) or FLOAT_RE.match(s)):
+        return "string", s
+
+    # past the range of a float: "1e999" would be read as infinity, which JSON can't write
+    if FLOAT_RE.match(s) and math.isinf(float(s)):
         return "string", s
 
     if INT_RE.match(s):
