@@ -34,6 +34,10 @@ DATE_FORMATS = [
     ("%m-%d-%Y", "date"),
 ]
 
+# Excel and many Windows tools start UTF-8 files with a byte order mark; this drops it
+# (otherwise the first column is called "\ufeffid") and reads files without one as usual.
+READ_ENCODING = "utf-8-sig"
+
 INT_RE = re.compile(r"^[+-]?\d+$")
 FLOAT_RE = re.compile(r"^[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?$")
 
@@ -136,7 +140,7 @@ def dedupe_fieldnames(names):
 
 
 def load_delimited(p, delim):
-    with open(p, "r", encoding="utf-8", newline="") as f:
+    with open(p, "r", encoding=READ_ENCODING, newline="") as f:
         raw_reader = csv.reader(f, delimiter=delim)
         try:
             header = next(raw_reader)
@@ -148,7 +152,7 @@ def load_delimited(p, delim):
                   f"renamed ({', '.join(f'{a} -> {b}' for a, b in zip(header, fieldnames) if a != b)})",
                   file=sys.stderr)
 
-    with open(p, "r", encoding="utf-8", newline="") as f:
+    with open(p, "r", encoding=READ_ENCODING, newline="") as f:
         reader = csv.DictReader(f, fieldnames=fieldnames, delimiter=delim, restkey="_overflow")
         next(reader)  # skip the header line itself, already captured above
         rows = []
@@ -168,7 +172,7 @@ def load_records(path):
     suffix = p.suffix.lower()
 
     if suffix == ".json":
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, "r", encoding=READ_ENCODING) as f:
             data = json.load(f)
         if isinstance(data, dict):
             data = [data]
@@ -179,10 +183,10 @@ def load_records(path):
         return load_delimited(p, delim)
 
     # Fall back: sniff content
-    with open(p, "r", encoding="utf-8") as f:
+    with open(p, "r", encoding=READ_ENCODING) as f:
         head = f.read(2048)
     if head.strip().startswith("{") or head.strip().startswith("["):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, "r", encoding=READ_ENCODING) as f:
             data = json.load(f)
         if isinstance(data, dict):
             data = [data]
