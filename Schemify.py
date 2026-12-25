@@ -173,6 +173,7 @@ def flatten(obj, prefix=""):
 def dedupe_fieldnames(names):
     """Rename duplicate CSV header names (id, id -> id, id__2) so no column is
     silently overwritten/lost."""
+    taken = set(names)
     seen = {}
     result = []
     for n in names:
@@ -181,6 +182,10 @@ def dedupe_fieldnames(names):
             result.append(n)
         else:
             seen[n] += 1
+            # the file may already have a column called id__2
+            while f"{n}__{seen[n]}" in taken:
+                seen[n] += 1
+            taken.add(f"{n}__{seen[n]}")
             result.append(f"{n}__{seen[n]}")
     return result
 
@@ -188,9 +193,9 @@ def dedupe_fieldnames(names):
 def load_delimited(p, delim):
     with open(p, "r", encoding=READ_ENCODING, newline="") as f:
         raw_reader = csv.reader(f, delimiter=delim)
-        try:
-            header = next(raw_reader)
-        except StopIteration:
+        # blank lines above the header are skipped, as they are everywhere else
+        header = next((row for row in raw_reader if row), None)
+        if header is None:
             return []
         fieldnames = dedupe_fieldnames(header)
         if fieldnames != header:
