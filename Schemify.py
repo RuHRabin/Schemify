@@ -14,6 +14,7 @@ Examples:
 import argparse
 import csv
 import json
+import keyword
 import re
 import sys
 from collections import Counter, OrderedDict
@@ -308,30 +309,60 @@ def to_json_schema(fields, title="Schema"):
 
 def sanitize_identifier(name):
     ident = re.sub(r"[^0-9a-zA-Z_]", "_", name)
-    if ident and ident[0].isdigit():
-        ident = f"f_{ident}"
-    return ident or "field"
+    # a digit can't start a name, and Pydantic ignores fields that start with "_"
+    if not ident or ident[0].isdigit() or ident[0] == "_":
+        ident = f"f_{ident.lstrip('_')}"
+    return f"{ident}_" if keyword.iskeyword(ident) else ident
+
+
+def python_names(fields):
+    """Field name -> Python attribute name. "a b" and "a-b" both become a_b, so
+    later ones are numbered, like duplicate CSV headers. Names that are already
+    fine are never changed."""
+    result = {n: n for n in fields if sanitize_identifier(n) == n}
+    taken = set(result)
+    for name in fields:
+        if name in result:
+            continue
+        base = ident = sanitize_identifier(name)
+        n = 2
+        while ident in taken:
+            ident = f"{base}__{n}"
+            n += 1
+        taken.add(ident)
+        result[name] = ident
+    return result
+
+
+def quoted(name):
+    return json.dumps(name, ensure_ascii=False)
 
 
 def to_pydantic(fields, class_name="Schema"):
+    idents = python_names(fields)
     needs_optional = any(s.nullable for s in fields.values())
-    lines = ["from pydantic import BaseModel"]
+    needs_alias = any(ident != name for name, ident in idents.items())
+    lines = [f"from pydantic import BaseModel{', Field' if needs_alias else ''}"]
     if needs_optional:
         lines.append("from typing import Optional")
     lines += ["", "", f"class {class_name}(BaseModel):"]
     if not fields:
         lines.append("    pass")
     for name, stat in fields.items():
-        ident = sanitize_identifier(name)
+        ident = idents[name]
         py_t = PY_TYPE.get(stat.inferred_type, "str")
-        line = f"    {ident}: Optional[{py_t}] = None" if stat.nullable else f"    {ident}: {py_t}"
+        line = f"    {ident}: Optional[{py_t}]" if stat.nullable else f"    {ident}: {py_t}"
         if ident != name:
-            line += f'  # original field: "{name}"'
+            # the alias lets the model read the data under its original name
+            line += f" = Field({'default=None, ' if stat.nullable else ''}alias={quoted(name)})"
+        elif stat.nullable:
+            line += " = None"
         lines.append(line)
     return "\n".join(lines) + "\n"
 
 
 def to_dataclass(fields, class_name="Schema"):
+    idents = python_names(fields)
     needs_optional = any(s.nullable for s in fields.values())
     lines = ["from dataclasses import dataclass"]
     if needs_optional:
@@ -341,16 +372,13 @@ def to_dataclass(fields, class_name="Schema"):
         lines.append("    pass")
     # required (non-nullable) fields first, then optional ones, since dataclasses
     # require defaults to come last
-    required_items = [(n, s) for n, s in fields.items() if not s.nullable]
-    optional_items = [(n, s) for n, s in fields.items() if s.nullable]
-    for name, stat in required_items:
-        ident = sanitize_identifier(name)
+    for name, stat in sorted(fields.items(), key=lambda item: item[1].nullable):
+        ident = idents[name]
         py_t = PY_TYPE.get(stat.inferred_type, "str")
-        lines.append(f"    {ident}: {py_t}")
-    for name, stat in optional_items:
-        ident = sanitize_identifier(name)
-        py_t = PY_TYPE.get(stat.inferred_type, "str")
-        lines.append(f"    {ident}: Optional[{py_t}] = None")
+        line = f"    {ident}: Optional[{py_t}] = None" if stat.nullable else f"    {ident}: {py_t}"
+        if ident != name:
+            line += f"  # original field: {quoted(name)}"
+        lines.append(line)
     return "\n".join(lines) + "\n"
 
 
@@ -359,7 +387,7 @@ def to_typescript(fields, interface_name="Schema"):
     for name, stat in fields.items():
         ts_t = TS_TYPE.get(stat.inferred_type, "string")
         opt = "?" if stat.nullable else ""
-        key = name if re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", name) else f'"{name}"'
+        key = name if re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", name) else quoted(name)
         lines.append(f"  {key}{opt}: {ts_t};")
     lines.append("}")
     return "\n".join(lines) + "\n"
