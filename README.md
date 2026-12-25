@@ -33,6 +33,10 @@ python3 Schemify.py infer INPUT [options]
 - Infers the tightest type each column supports: `bool`, `int`, `float`,
   `date`, `datetime`, `string`, `array`, or `object` — widening to a looser
   common type when a column mixes types (e.g. `int` + `float` → `float`)
+- Cleans every value to the type of its whole column, so the cleaned file always
+  matches the schema: in a text column, `no` stays `no` and `007` stays `007`
+- Reads slash dates as month first, or as day first if the column has a date like
+  `25/12/2024` that only fits that way
 - Reports nullability, % missing, unique-value count, and sample values per
   field
 - Emits the schema in your format of choice, and can write out the cleaned,

@@ -44,7 +44,33 @@ def is_null_token(value):
     return str(value).strip().lower() in NULL_TOKENS
 
 
-def classify_scalar(raw):
+def parse_date(s, day_first=False):
+    """Return (type_name, ISO text) if `s` is a date or a date and time, else None."""
+    formats = DATE_FORMATS
+    if day_first:
+        # 25/12/2024 before 12/25/2024
+        formats = sorted(DATE_FORMATS, key=lambda f: f[0] != "%d/%m/%Y")
+    for fmt, kind in formats:
+        try:
+            dt = datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+        return kind, dt.date().isoformat() if kind == "date" else dt.isoformat()
+    return None
+
+
+SLASH_DATE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})/\d{4}$")
+
+
+def is_day_first(raws):
+    """Whether a column writes 1 February as 01/02: only if some value can't be read
+    the other way (25/12/2024), and none says the opposite."""
+    pairs = [SLASH_DATE_RE.match(raw.strip()) for raw in raws if isinstance(raw, str)]
+    pairs = [(int(m[1]), int(m[2])) for m in pairs if m]
+    return any(a > 12 for a, _ in pairs) and not any(b > 12 for _, b in pairs)
+
+
+def classify_scalar(raw, day_first=False):
     """Return (type_name, cleaned_value) for a single raw value."""
     if isinstance(raw, list):
         return "array", raw
@@ -78,14 +104,20 @@ def classify_scalar(raw):
         except ValueError:
             pass
 
-    for fmt, kind in DATE_FORMATS:
-        try:
-            dt = datetime.strptime(s, fmt)
-            return kind, dt.isoformat()
-        except ValueError:
-            continue
+    return parse_date(s, day_first) or ("string", s)
 
-    return "string", s
+
+def clean_value(raw, column_type, day_first=False):
+    """The cleaned value, in the type its whole column turned out to have."""
+    t, cleaned = classify_scalar(raw, day_first)
+    if t == "null" or t == column_type:
+        return cleaned
+    if column_type == "float":
+        return float(cleaned)
+    if column_type == "datetime":
+        return f"{cleaned}T00:00:00"  # a date in a column of dates with times
+    # a mixed column is text: keep each value as it was written ("no", not False)
+    return raw.strip() if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
 
 
 def widen(t1, t2):
@@ -200,11 +232,9 @@ class FieldStats:
         self.samples = []
         self.uniques = set()
 
-    def observe(self, raw):
+    def observe(self, cleaned):
         self.n_total += 1
-        t, cleaned = classify_scalar(raw)
-        self.inferred_type = t if self.inferred_type is None else widen(self.inferred_type, t)
-        if t == "null":
+        if cleaned is None:
             self.n_null += 1
         else:
             if len(self.samples) < 3:
@@ -212,7 +242,6 @@ class FieldStats:
             if len(self.uniques) < 5000:
                 key = json.dumps(cleaned, default=str) if isinstance(cleaned, (list, dict)) else cleaned
                 self.uniques.add(key)
-        return cleaned
 
     @property
     def nullable(self):
@@ -230,12 +259,17 @@ def infer_schema(records):
             if k not in fields:
                 fields[k] = FieldStats(k)
 
-    cleaned_records = []
-    for rec in records:
-        cleaned = {}
-        for k, stat in fields.items():
-            cleaned[k] = stat.observe(rec.get(k, None))
-        cleaned_records.append(cleaned)
+    cleaned_records = [{} for _ in records]
+    for k, stat in fields.items():
+        raws = [rec.get(k) for rec in records]
+        day_first = is_day_first(raws)
+        # first settle the type of the whole column, then clean every value to fit it
+        for raw in raws:
+            t = classify_scalar(raw, day_first)[0]
+            stat.inferred_type = t if stat.inferred_type is None else widen(stat.inferred_type, t)
+        for raw, out in zip(raws, cleaned_records):
+            out[k] = clean_value(raw, stat.inferred_type, day_first)
+            stat.observe(out[k])
 
     for stat in fields.values():
         if stat.inferred_type is None:
