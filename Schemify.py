@@ -39,6 +39,10 @@ INT_RE = re.compile(r"^[+-]?\d+$")
 FLOAT_RE = re.compile(r"^[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?$")
 
 
+# "01234" is a ZIP code, an account or a phone number: as a number it would lose its zeros
+LEADING_ZERO_RE = re.compile(r"^[+-]?0\d")
+
+
 def is_null_token(value):
     if value is None:
         return True
@@ -92,6 +96,9 @@ def classify_scalar(raw, day_first=False):
         return "bool", True
     if low in BOOL_FALSE:
         return "bool", False
+
+    if LEADING_ZERO_RE.match(s) and (INT_RE.match(s) or FLOAT_RE.match(s)):
+        return "string", s
 
     if INT_RE.match(s):
         try:

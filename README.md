@@ -53,6 +53,8 @@ python3 Schemify.py infer customers.csv --format pydantic --schema-out models.py
 - Boolean detection only recognizes `true/false/yes/no/y/n/t/f` (case
   insensitive); bare `0`/`1` are treated as integers, not booleans, since
   that's far more often correct for real-world columns (e.g. IDs).
+- Numbers written with leading zeros (`01234`, `007`) are kept as strings, so
+  ZIP codes, phone numbers and IDs don't lose their zeros.
 - CSV/TSV values are always strings on disk, so numeric/boolean/date typing
   there is inferred from content, not a file-format hint.
 - Rows with more columns than the header get the extras collected into an
